@@ -4,11 +4,16 @@ import { doc, onSnapshot, updateDoc, collection, query, where } from "https://ww
 const currentUsername = localStorage.getItem("currentUser");
 if (!currentUsername) window.location.href = "index.html";
 
+// ⏱️ ตั้งเวลาขั้นต่ำที่บังคับให้นักเรียนอ่านเนื้อหาก่อนทำแบบทดสอบ (หน่วย: วินาที)
+const MIN_STUDY_SECONDS = 20;
+
 let chaptersData = [];
 let currentUserData = null;
 let allStudents = [];
 let activeTopic = null;
 let currentRenderedQuestions = [];
+let studyTimerInterval = null;
+const studiedInSession = new Set();
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -53,17 +58,17 @@ function formatMediaHtml(imageUrl, videoUrl) {
   let html = "";
   const safeImg = sanitizeUrl(imageUrl);
   if (safeImg) {
-    html += `<div style="margin:15px 0; text-align:center;"><img src="${escapeHtml(safeImg)}" alt="ภาพประกอบบทเรียน" style="max-width:100%; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1);"></div>`;
+    html += `<div style="margin:16px 0; text-align:center;"><img src="${escapeHtml(safeImg)}" alt="ภาพประกอบบทเรียน" style="max-width:100%; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,0.08);"></div>`;
   }
   const safeVideo = sanitizeUrl(videoUrl);
   if (safeVideo) {
     const embedUrl = getYouTubeEmbedUrl(safeVideo);
     if (embedUrl) {
-      html += `<div style="position:relative; padding-bottom:56.25%; height:0; margin:15px 0; border-radius:8px; overflow:hidden;">
+      html += `<div style="position:relative; padding-bottom:56.25%; height:0; margin:16px 0; border-radius:12px; overflow:hidden; box-shadow:0 4px 12px rgba(0,0,0,0.1);">
         <iframe src="${escapeHtml(embedUrl)}" style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;" allowfullscreen></iframe>
       </div>`;
     } else {
-      html += `<div style="margin:12px 0;"><a href="${escapeHtml(safeVideo)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">🔗 เปิดสื่อการสอน / เอกสารประกอบเพิ่มเติม</a></div>`;
+      html += `<div style="margin:14px 0;"><a href="${escapeHtml(safeVideo)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">🔗 เปิดสื่อการสอน / เอกสารประกอบเพิ่มเติม</a></div>`;
     }
   }
   return html;
@@ -72,6 +77,15 @@ function formatMediaHtml(imageUrl, videoUrl) {
 function getAllTopics() {
   return chaptersData.flatMap(ch => (Array.isArray(ch.topics) ? ch.topics : []));
 }
+
+window.closeLessonModal = function() {
+  if (studyTimerInterval) {
+    clearInterval(studyTimerInterval);
+    studyTimerInterval = null;
+  }
+  document.getElementById('lesson-modal').classList.add('hidden');
+  document.getElementById('modal-content-area').innerHTML = '';
+};
 
 async function loadSheetData() {
   try {
@@ -106,7 +120,7 @@ if (currentUsername) {
       window.location.href = "teacher.html";
       return;
     }
-    document.getElementById('nav-display-name').textContent = `${currentUserData.displayName} (${currentUserData.classGroup})`;
+    document.getElementById('nav-display-name').textContent = `${currentUserData.displayName} • ${currentUserData.classGroup}`;
     if (chaptersData.length > 0) {
       updateProgressUI();
       renderLessons();
@@ -129,7 +143,9 @@ function updateProgressUI() {
   const completedCount = allTopics.filter(t => progress[t.id]?.completed).length;
   const percent = allTopics.length > 0 ? Math.round((completedCount / allTopics.length) * 100) : 0;
 
-  document.getElementById('progress-text').textContent = `เรียนและส่งงานแล้ว ${completedCount} / ${allTopics.length} หน่วย (คะแนนรวม: ${currentUserData.totalScore || 0} คะแนน)`;
+  document.getElementById('progress-text').textContent = `เรียนและส่งงานแล้ว ${completedCount} จาก ${allTopics.length} หน่วยการเรียนรู้`;
+  document.getElementById('stat-score').textContent = Number(currentUserData.totalScore) || 0;
+
   const bar = document.getElementById('progress-bar');
   bar.style.width = `${percent}%`;
   bar.textContent = `${percent}%`;
@@ -143,89 +159,191 @@ function renderLessons() {
     const topics = Array.isArray(ch.topics) ? ch.topics : [];
     const topicsHtml = topics.map((topic, topicIdx) => {
       const status = progress[topic.id];
-      const badge = status?.completed
-        ? `<span class="badge badge-done">ส่งแล้ว (${Number(status.score) || 0}/10)</span>`
-        : `<span class="badge badge-pending">ยังไม่ส่งงาน</span>`;
+      let badge = `<span class="badge badge-pending">● ยังไม่เข้าเรียน</span>`;
+      if (status?.completed) {
+        badge = `<span class="badge badge-done">✓ ส่งแล้ว (${Number(status.score) || 0}/10 คะแนน)</span>`;
+      } else if (status?.studied || studiedInSession.has(topic.id)) {
+        badge = `<span class="badge badge-class">📖 อ่านเนื้อหาแล้ว (รอทำแบบทดสอบ)</span>`;
+      }
 
       return `
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-top:1px solid #e2e8f0; flex-wrap:wrap; gap:10px;">
+        <div class="topic-row">
           <div>
-            <div style="font-weight:600;">${escapeHtml(topic.title)}</div>
-            <div style="margin-top:4px;">${badge}</div>
+            <div style="font-weight:600; color:#0f172a; margin-bottom:4px;">${escapeHtml(topic.title)}</div>
+            <div>${badge}</div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="openTopic(${chIdx}, ${topicIdx})">📖 เข้าเรียน / ทำแบบทดสอบ</button>
+          <button class="btn btn-primary btn-sm" onclick="openTopic(${chIdx}, ${topicIdx})">📖 เข้าเรียน</button>
         </div>
       `;
     }).join('');
 
     return `
       <div class="card">
-        <h3 style="margin-bottom:10px;">${escapeHtml(ch.title)}</h3>
+        <div class="chapter-header">
+          <span style="font-size:1.3rem;">📘</span>
+          <h3 style="font-size:1.12rem; color:#1e3a8a;">${escapeHtml(ch.title)}</h3>
+        </div>
         <div>${topicsHtml}</div>
       </div>
     `;
   }).join('');
 }
 
+async function markTopicAsStudied(topicId) {
+  studiedInSession.add(topicId);
+  if (!currentUserData) return;
+
+  const existing = currentUserData.progress?.[topicId] || {};
+  if (existing.studied) return;
+
+  const updatedProgress = {
+    ...(currentUserData.progress || {}),
+    [topicId]: {
+      ...existing,
+      studied: true,
+      studiedAt: new Date().toISOString()
+    }
+  };
+
+  try {
+    await updateDoc(doc(db, "users", currentUsername), {
+      progress: updatedProgress
+    });
+  } catch (err) {
+    console.error("บันทึกสถานะการอ่านเนื้อหาไม่สำเร็จ:", err);
+  }
+}
+
 window.openTopic = function(chIdx, topicIdx) {
+  if (studyTimerInterval) {
+    clearInterval(studyTimerInterval);
+    studyTimerInterval = null;
+  }
+
   const chapter = chaptersData[chIdx];
   if (!chapter || !Array.isArray(chapter.topics)) return;
   activeTopic = chapter.topics[topicIdx];
   if (!activeTopic) return;
 
+  const quizForm = document.getElementById('quiz-form');
   const submitBtn = document.getElementById('submit-quiz-btn');
   if (submitBtn) {
     submitBtn.classList.remove('hidden');
     submitBtn.disabled = false;
   }
 
+  const prevProgress = currentUserData.progress?.[activeTopic.id];
+  const isAlreadyStudied = Boolean(
+    prevProgress?.completed ||
+    prevProgress?.studied ||
+    studiedInSession.has(activeTopic.id)
+  );
+
+  let unlockBtnLabel = "✅ ศึกษาเนื้อหาจบแล้ว — เริ่มทำแบบทดสอบ";
+  if (activeTopic.type === "written") {
+    unlockBtnLabel = "✅ ศึกษาเนื้อหาจบแล้ว — ทำใบงานท้ายหน่วย";
+  } else if (activeTopic.type !== "mcq") {
+    unlockBtnLabel = "✅ ศึกษาเนื้อหาจบแล้ว — บันทึกผลการเรียน";
+  }
+
+  const gateHtml = isAlreadyStudied
+    ? `<div style="margin-top:18px; padding-top:14px; border-top:1px dashed #cbd5e1; color:#059669; font-weight:600; font-size:0.92rem;">
+        ✅ คุณศึกษาเนื้อหาหน่วยนี้เรียบร้อยแล้ว สามารถทำแบบทดสอบด้านล่างได้ทันที
+      </div>`
+    : `<div id="study-gate-box" style="margin-top:20px; padding:18px; background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:12px; text-align:center;">
+        <div style="font-weight:700; color:#1e3a8a; margin-bottom:6px;">
+          📖 กรุณาศึกษาเนื้อหาและสื่อการสอนด้านบนให้ครบถ้วนก่อนเริ่มทำแบบทดสอบ
+        </div>
+        <p style="font-size:0.88rem; color:#475569; margin-bottom:14px;">
+          ระบบจะปลดล็อกปุ่มทำแบบทดสอบให้อัตโนมัติเมื่อครบเวลาศึกษาเนื้อหา
+        </p>
+        <button type="button" id="btn-unlock-quiz" class="btn btn-primary" disabled>
+          ⏳ กรุณาศึกษาเนื้อหาอีก ${MIN_STUDY_SECONDS} วินาที...
+        </button>
+      </div>`;
+
   document.getElementById('modal-title').textContent = activeTopic.title || "";
   const mediaHtml = formatMediaHtml(activeTopic.imageUrl, activeTopic.videoUrl);
   document.getElementById('modal-content-area').innerHTML = `
-    <div style="font-size:1.02rem; line-height:1.7;">${activeTopic.content || ""}</div>
+    <div style="font-size:1.02rem; line-height:1.75; color:#1e293b;">${activeTopic.content || ""}</div>
     ${mediaHtml}
+    ${gateHtml}
   `;
 
+  // เตรียมข้อสอบ / ใบงาน
   const qContainer = document.getElementById('quiz-questions');
   const questions = Array.isArray(activeTopic.questions) ? activeTopic.questions : [];
 
   if (activeTopic.type === "mcq" && questions.length > 0) {
-    // สุ่มข้อสอบและจำกัดสูงสุด 10 ข้อต่อหน่วย พร้อมสุ่มตำแหน่งตัวเลือกแต่ละข้อ
     currentRenderedQuestions = shuffleArray(questions).slice(0, 10).map(item => ({
       ...item,
       shuffledOptions: shuffleArray(Array.isArray(item.options) ? item.options : [])
     }));
 
-    qContainer.innerHTML = `<h4 style="margin-top:15px; border-top:2px solid #e2e8f0; padding-top:15px;">📝 แบบทดสอบท้ายหน่วย (${currentRenderedQuestions.length} ข้อ)</h4>` +
+    qContainer.innerHTML = `<h4 style="margin-bottom:10px; color:#0f172a;">📝 แบบทดสอบท้ายหน่วย (${currentRenderedQuestions.length} ข้อ)</h4>` +
       currentRenderedQuestions.map((item, idx) => `
-        <div class="form-group" id="q_box_${idx}" style="margin-top:12px; padding:14px; border:1px solid #e2e8f0; border-radius:8px;">
-          <label>${idx + 1}. ${escapeHtml(item.q)}</label>
+        <div class="quiz-box" id="q_box_${idx}">
+          <div style="font-weight:600; margin-bottom:10px;">${idx + 1}. ${escapeHtml(item.q)}</div>
           ${item.shuffledOptions.map((opt, optIdx) => `
-            <div style="margin:6px 0;">
-              <label style="font-weight:normal; cursor:pointer; display:flex; align-items:flex-start; gap:8px;">
-                <input type="radio" name="q_${idx}" value="${optIdx}" required style="width:auto; margin-top:4px;">
-                <span>${escapeHtml(opt.text)}</span>
-              </label>
-            </div>
+            <label class="option-label">
+              <input type="radio" name="q_${idx}" value="${optIdx}" required>
+              <span>${escapeHtml(opt.text)}</span>
+            </label>
           `).join('')}
-          <div id="feedback_${idx}" class="hidden" style="margin-top:10px; padding:10px; border-radius:6px; font-size:0.92rem;"></div>
+          <div id="feedback_${idx}" class="hidden" style="margin-top:12px; padding:12px; border-radius:8px; font-size:0.92rem;"></div>
         </div>
       `).join('');
   } else if (activeTopic.type === "written") {
     currentRenderedQuestions = [];
     const prevAns = currentUserData.progress?.[activeTopic.id]?.answer || "";
     qContainer.innerHTML = `
-      <h4 style="margin-top:15px; border-top:2px solid #e2e8f0; padding-top:15px;">✍️ กิจกรรม / ใบงานท้ายหน่วย</h4>
+      <h4 style="margin-bottom:10px; color:#0f172a;">✍️ กิจกรรม / ใบงานท้ายหน่วย</h4>
       <div class="form-group">
         <label>${escapeHtml(activeTopic.prompt || "พิมพ์คำตอบของคุณ")}</label>
         <textarea id="written-ans" rows="4" required placeholder="พิมพ์คำตอบของคุณที่นี่..."></textarea>
       </div>
-      <div id="written-feedback" class="hidden" style="margin-top:10px; padding:10px; border-radius:6px; background:#eff6ff; color:#1e40af;"></div>
+      <div id="written-feedback" class="hidden" style="margin-top:12px; padding:12px; border-radius:8px; background:#eff6ff; color:#1e40af;"></div>
     `;
     document.getElementById('written-ans').value = prevAns;
   } else {
     currentRenderedQuestions = [];
-    qContainer.innerHTML = `<p style="color:#64748b; margin-top:10px;">หน่วยนี้ไม่มีแบบทดสอบ กดปุ่มด้านล่างเพื่อบันทึกว่าเรียนจบหน่วยนี้แล้ว</p>`;
+    qContainer.innerHTML = `<p style="color:#64748b;">หน่วยนี้ไม่มีแบบทดสอบ กดปุ่มด้านล่างเพื่อบันทึกว่าเรียนจบหน่วยนี้แล้ว</p>`;
+  }
+
+  // จัดการการล็อก / ปลดล็อกแบบทดสอบ
+  if (isAlreadyStudied) {
+    quizForm.classList.remove('hidden');
+  } else {
+    quizForm.classList.add('hidden');
+    let remaining = MIN_STUDY_SECONDS;
+    const unlockBtn = document.getElementById('btn-unlock-quiz');
+
+    studyTimerInterval = setInterval(() => {
+      remaining--;
+      if (remaining > 0) {
+        if (unlockBtn) {
+          unlockBtn.textContent = `⏳ กรุณาศึกษาเนื้อหาอีก ${remaining} วินาที...`;
+        }
+      } else {
+        clearInterval(studyTimerInterval);
+        studyTimerInterval = null;
+        if (unlockBtn) {
+          unlockBtn.disabled = false;
+          unlockBtn.className = "btn btn-success";
+          unlockBtn.textContent = unlockBtnLabel;
+        }
+      }
+    }, 1000);
+
+    if (unlockBtn) {
+      unlockBtn.addEventListener('click', () => {
+        markTopicAsStudied(activeTopic.id);
+        const gateBox = document.getElementById('study-gate-box');
+        if (gateBox) gateBox.classList.add('hidden');
+        quizForm.classList.remove('hidden');
+        quizForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
   }
 
   document.getElementById('lesson-modal').classList.remove('hidden');
@@ -261,13 +379,13 @@ document.getElementById('quiz-form').addEventListener('submit', async (e) => {
 
       if (chosenOpt && chosenOpt.isCorrect) {
         correct++;
-        box.style.borderColor = "#16a34a";
+        box.style.borderColor = "#10b981";
         box.style.background = "#f0fdf4";
         fb.style.background = "#dcfce7";
-        fb.style.color = "#166534";
+        fb.style.color = "#065f46";
         fb.innerHTML = `✅ <strong>ถูกต้อง!</strong>`;
       } else {
-        box.style.borderColor = "#dc2626";
+        box.style.borderColor = "#ef4444";
         box.style.background = "#fef2f2";
         fb.style.background = "#fee2e2";
         fb.style.color = "#991b1b";
@@ -290,7 +408,6 @@ document.getElementById('quiz-form').addEventListener('submit', async (e) => {
       return alert("กรุณาพิมพ์คำตอบก่อนส่งงาน");
     }
     textarea.disabled = true;
-    // หากครูตรวจให้คะแนนไปแล้ว ให้คงคะแนนเดิมไว้ (กันการส่งซ้ำเพื่อรีเซ็ตเป็น 10)
     score = teacherGraded ? (Number(prevItem?.score) || 0) : 10;
 
     if (activeTopic.writtenGuide) {
@@ -302,6 +419,8 @@ document.getElementById('quiz-form').addEventListener('submit', async (e) => {
 
   const newProgress = { ...(currentUserData.progress || {}) };
   newProgress[activeTopic.id] = {
+    ...(prevItem || {}),
+    studied: true,
     completed: true,
     score,
     type: activeTopic.type,
@@ -320,7 +439,7 @@ document.getElementById('quiz-form').addEventListener('submit', async (e) => {
     });
 
     if (submitBtn) submitBtn.classList.add('hidden');
-    alert(`บันทึกผลคะแนนเรียบร้อย! คุณได้ ${score} / 10 คะแนน (สามารถเลื่อนดูเฉลยและคำอธิบายด้านล่างได้เลย)`);
+    alert(`บันทึกผลคะแนนเรียบร้อย! คุณได้ ${score} / 10 คะแนน (เลื่อนดูเฉลยและคำอธิบายด้านล่างได้เลย)`);
   } catch (err) {
     console.error("บันทึกคะแนนไม่สำเร็จ:", err);
     if (submitBtn) submitBtn.disabled = false;
@@ -333,6 +452,13 @@ window.renderLeaderboard = function() {
   const allTopics = getAllTopics();
   const totalTopicsCount = allTopics.length;
   const filter = document.getElementById('rank-filter').value;
+
+  const myGroupList = allStudents
+    .filter(s => s.classGroup === currentUserData.classGroup)
+    .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+  const myRank = myGroupList.findIndex(s => s.username === currentUsername) + 1;
+  document.getElementById('stat-rank').textContent = myRank > 0 ? `#${myRank}` : "-";
+
   let filtered = [...allStudents];
   if (filter === "my-group") {
     filtered = filtered.filter(s => s.classGroup === currentUserData.classGroup);
@@ -343,10 +469,12 @@ window.renderLeaderboard = function() {
     const progress = s.progress || {};
     const done = allTopics.filter(t => progress[t.id]?.completed).length;
     const pct = totalTopicsCount > 0 ? Math.round((done / totalTopicsCount) * 100) : 0;
-    const isMe = s.username === currentUsername ? 'style="background:#eff6ff; font-weight:bold;"' : '';
+    const isMe = s.username === currentUsername ? 'style="background:#eff6ff; font-weight:700;"' : '';
+    const medalClass = idx < 3 ? `rank-medal rank-${idx + 1}` : 'rank-medal';
+
     return `
       <tr ${isMe}>
-        <td>#${idx + 1}</td>
+        <td><span class="${medalClass}">${idx + 1}</span></td>
         <td>${escapeHtml(s.displayName)}</td>
         <td>${pct}% (${done}/${totalTopicsCount})</td>
         <td><strong>${Number(s.totalScore) || 0}</strong></td>
