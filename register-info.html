@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ข้อมูลผู้เรียน - 30104-0003</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="auth-box">
+    <h3>ข้อมูลผู้เรียน (ขั้นที่ 2/2)</h3>
+    <p class="subtitle">ข้อมูลจริงใช้สำหรับเช็คชื่อและให้คะแนน (เพื่อนจะเห็นเฉพาะ Display Name)</p>
+    <form id="info-form">
+      <div class="form-group">
+        <label>ชื่อจริง (ไม่ต้องใส่คำนำหน้า)</label>
+        <input type="text" id="first-name" required>
+      </div>
+      <div class="form-group">
+        <label>นามสกุล</label>
+        <input type="text" id="last-name" required>
+      </div>
+      <div class="form-group">
+        <label>ชั้นปี / กลุ่มเรียน</label>
+        <select id="class-group" required>
+          <option value="ปวส.1 ปกติ">ปวส.1 ปกติ</option>
+          <option value="ปวส.1 สมทบ">ปวส.1 สมทบ</option>
+          <option value="ปวส.2 ปกติ">ปวส.2 ปกติ</option>
+          <option value="ปวส.2 สมทบ">ปวส.2 สมทบ</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Display Name (ชื่อแสดงในตารางอันดับ)</label>
+        <input type="text" id="display-name" required>
+      </div>
+      <button type="submit" class="btn btn-primary" id="btn-reg2">บันทึกและเริ่มเรียน</button>
+    </form>
+  </div>
+  <script type="module" src="js/auth.js"></script>
+</body>
+</html>

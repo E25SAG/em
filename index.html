@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบ - 30104-0003 เครื่องกลไฟฟ้าและการควบคุม</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="navbar">
+    <div><strong>ระบบเรียนรู้และทดสอบออนไลน์</strong> | 30104-0003 เครื่องกลไฟฟ้าและการควบคุม</div>
+  </div>
+
+  <div class="auth-container">
+    <div class="card">
+      <div class="tabs">
+        <button id="tab-login" class="tab-btn active" onclick="switchTab('login')">เข้าสู่ระบบ</button>
+        <button id="tab-register" class="tab-btn" onclick="switchTab('register')">สมัครสมาชิก</button>
+      </div>
+
+      <!-- ฟอร์มเข้าสู่ระบบ -->
+      <form id="login-form">
+        <div class="form-group">
+          <label>ชื่อผู้ใช้งาน (Username / รหัสนักศึกษา)</label>
+          <input type="text" id="login-username" required placeholder="เช่น 67301040001">
+        </div>
+        <div class="form-group">
+          <label>รหัสผ่าน</label>
+          <input type="password" id="login-password" required placeholder="กรอกรหัสผ่าน">
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">เข้าสู่ระบบ</button>
+      </form>
+
+      <!-- ฟอร์มสมัครสมาชิก -->
+      <form id="register-form" class="hidden">
+        <div class="form-group">
+          <label>ชื่อผู้ใช้งาน (แนะนำใช้รหัสนักศึกษา หรือภาษาอังกฤษ)</label>
+          <input type="text" id="reg-username" required placeholder="เช่น 67301040001">
+        </div>
+        <div class="form-group">
+          <label>รหัสผ่าน (4 ตัวอักษรขึ้นไป)</label>
+          <input type="password" id="reg-password" required placeholder="ตั้งรหัสผ่าน">
+        </div>
+        <div class="form-group">
+          <label>ชื่อจริง (สำหรับเช็คคะแนนกับครู)</label>
+          <input type="text" id="reg-firstname" required placeholder="เช่น สมชาย">
+        </div>
+        <div class="form-group">
+          <label>นามสกุล</label>
+          <input type="text" id="reg-lastname" required placeholder="เช่น ใจดี">
+        </div>
+        <div class="form-group">
+          <label>ชื่อที่แสดงบนบอร์ดอันดับ (Display Name)</label>
+          <input type="text" id="reg-displayname" required placeholder="เช่น ช่างไฟสายซิ่ง">
+        </div>
+        <div class="form-group">
+          <label>กลุ่มเรียน</label>
+          <select id="reg-class">
+            <option value="ปวส.1 ปกติ">ปวส.1 ปกติ</option>
+            <option value="ปวส.1 สมทบ">ปวส.1 สมทบ</option>
+            <option value="ปวส.2 ปกติ">ปวส.2 ปกติ</option>
+            <option value="ปวส.2 สมทบ">ปวส.2 สมทบ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label style="color:#64748b; font-size:0.85rem;">รหัสลับครูผู้สอน (นักเรียนไม่ต้องกรอกช่องนี้)</label>
+          <input type="password" id="reg-teacher-code" placeholder="เว้นว่างไว้สำหรับนักเรียน">
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">ยืนยันสมัครสมาชิก</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('register-form').classList.toggle('hidden', isLogin);
+      document.getElementById('tab-login').classList.toggle('active', isLogin);
+      document.getElementById('tab-register').classList.toggle('active', !isLogin);
+    }
+  </script>
+  <script type="module" src="js/auth.js"></script>
+</body>
+</html>

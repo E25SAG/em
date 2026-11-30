@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบจัดการสำหรับครูผู้สอน - 30104-0003</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="navbar">
+    <div><strong>ระบบครูผู้สอน</strong> | 30104-0003 เครื่องกลไฟฟ้าและการควบคุม</div>
+    <button class="btn btn-sm btn-danger" onclick="logout()">ออกจากระบบ</button>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h3>ติดตามความก้าวหน้าและอันดับคะแนน (เรียลไทม์)</h3>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div>
+            <label style="display:inline; margin-right:6px;">เลือกกลุ่มเรียน:</label>
+            <select id="class-filter" style="width:auto;" onchange="renderTeacherTable()">
+              <option value="all">รวมทั้งหมดทุกห้อง</option>
+              <option value="ปวส.1 ปกติ">ปวส.1 ปกติ</option>
+              <option value="ปวส.1 สมทบ">ปวส.1 สมทบ</option>
+              <option value="ปวส.2 ปกติ">ปวส.2 ปกติ</option>
+              <option value="ปวส.2 สมทบ">ปวส.2 สมทบ</option>
+            </select>
+          </div>
+          <button class="btn btn-sm" style="background:#16a34a; color:#fff;" onclick="exportScoresCSV()">📥 Export คะแนน (Excel)</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Display Name</th>
+              <th>ชื่อ-นามสกุลจริง</th>
+              <th>ห้อง</th>
+              <th>เข้าใช้งาน</th>
+              <th>ความก้าวหน้า</th>
+              <th>คะแนนรวม</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="teacher-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="grade-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3 id="grade-student-name" style="margin-bottom:12px;"></h3>
+      <div id="grade-details"></div>
+      <button class="btn btn-outline" style="margin-top:15px;" onclick="document.getElementById('grade-modal').classList.add('hidden')">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <script>
+    function logout() {
+      localStorage.removeItem("currentUser");
+      window.location.href = "index.html";
+    }
+  </script>
+  <script type="module" src="js/teacher.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>บทเรียนออนไลน์ - 30104-0003</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="navbar">
+    <div><strong>30104-0003</strong> เครื่องกลไฟฟ้าและการควบคุม</div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="nav-display-name">กำลังโหลด...</span>
+      <button class="btn btn-sm btn-danger" onclick="logout()">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- แถบความก้าวหน้า -->
+    <div class="card">
+      <h3>ความก้าวหน้าการเรียนของคุณ</h3>
+      <p id="progress-text" style="margin-top:6px; color:#475569;">กำลังโหลดข้อมูล...</p>
+      <div class="progress-wrap">
+        <div id="progress-bar" class="progress-bar">0%</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- รายการบทเรียนและหน่วยย่อย -->
+      <div>
+        <div id="lessons-list">
+          <div class="card"><p>⏳ กำลังโหลดบทเรียนจาก Google Sheet...</p></div>
+        </div>
+      </div>
+
+      <!-- กระดานอันดับคะแนน -->
+      <div>
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3>🏆 อันดับคะแนน</h3>
+            <select id="rank-filter" style="width:auto; padding:6px;" onchange="renderLeaderboard()">
+              <option value="my-group">เฉพาะห้องฉัน</option>
+              <option value="all">รวมทุกห้อง</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:100%;">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>ชื่อแสดง</th>
+                  <th>ความคืบหน้า</th>
+                  <th>คะแนน</th>
+                </tr>
+              </thead>
+              <tbody id="rank-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าต่างเรียนเนื้อหาและทำแบบทดสอบ -->
+  <div id="lesson-modal" class="modal hidden">
+    <div class="modal-content">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 id="modal-title">ชื่อหน่วยเรียน</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeLessonModal()">✕ ปิด</button>
+      </div>
+
+      <div id="modal-content-area" style="margin-bottom:20px;"></div>
+
+      <form id="quiz-form">
+        <div id="quiz-questions"></div>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button type="submit" id="submit-quiz-btn" class="btn btn-primary">ส่งคำตอบและตรวจคะแนน</button>
+          <button type="button" class="btn btn-outline" onclick="closeLessonModal()">ปิดหน้าต่าง</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function logout() {
+      localStorage.removeItem("currentUser");
+      window.location.href = "index.html";
+    }
+    function closeLessonModal() {
+      document.getElementById('lesson-modal').classList.add('hidden');
+      // หยุดวิดีโอ YouTube เมื่อปิดหน้าต่าง
+      document.getElementById('modal-content-area').innerHTML = '';
+    }
+  </script>
+  <script type="module" src="js/student.js"></script>
+</body>
+</html>
