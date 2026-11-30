@@ -28,7 +28,6 @@ function escapeJsStr(str) {
 
 function escapeCsvCell(val) {
   let str = String(val ?? "");
-  // ป้องกัน Excel CSV Formula Injection
   if (/^[=+\-@\t\r]/.test(str)) {
     str = "'" + str;
   }
@@ -69,15 +68,25 @@ async function loadTopicsForTeacher() {
     renderTeacherTable();
   } catch (err) {
     console.error("Sheet load error:", err);
-    alert("⚠️ โหลดรายการบทเรียนจาก Google Sheet ไม่สำเร็จ ข้อมูลความก้าวหน้าอาจไม่แสดงครบถ้วน");
+    alert("⚠️ โหลดรายการบทเรียนจาก Google Sheet ไม่สำเร็จ");
   }
 }
 
 function getFilteredStudents() {
   const filter = document.getElementById('class-filter').value;
+  const keyword = (document.getElementById('search-student')?.value || "").trim().toLowerCase();
+
   let list = [...allStudents];
   if (filter !== "all") {
     list = list.filter(s => s.classGroup === filter);
+  }
+  if (keyword) {
+    list = list.filter(s =>
+      (s.firstName || "").toLowerCase().includes(keyword) ||
+      (s.lastName || "").toLowerCase().includes(keyword) ||
+      (s.displayName || "").toLowerCase().includes(keyword) ||
+      (s.username || "").toLowerCase().includes(keyword)
+    );
   }
   list.sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
   return list;
@@ -87,8 +96,22 @@ window.renderTeacherTable = function() {
   const list = getFilteredStudents();
   const totalTopics = allTopicsList.length;
 
+  document.getElementById('kpi-total-students').textContent = list.length;
+  let completedAllCount = 0;
+  let sumScores = 0;
+
+  list.forEach(s => {
+    const progress = s.progress || {};
+    const done = totalTopics > 0 ? allTopicsList.filter(t => progress[t.id]?.completed).length : 0;
+    if (totalTopics > 0 && done >= totalTopics) completedAllCount++;
+    sumScores += Number(s.totalScore) || 0;
+  });
+
+  document.getElementById('kpi-completed-all').textContent = completedAllCount;
+  document.getElementById('kpi-avg-score').textContent = list.length > 0 ? (sumScores / list.length).toFixed(1) : "0";
+
   if (list.length === 0) {
-    document.getElementById('teacher-table-body').innerHTML = `<tr><td colspan="8" style="text-align:center; color:#64748b;">ยังไม่มีข้อมูลนักเรียนในกลุ่มที่เลือก</td></tr>`;
+    document.getElementById('teacher-table-body').innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#64748b;">ไม่พบข้อมูลนักเรียนในกลุ่มที่เลือก</td></tr>`;
     return;
   }
 
@@ -100,19 +123,22 @@ window.renderTeacherTable = function() {
     const pct = totalTopics > 0 ? Math.round((done / totalTopics) * 100) : 0;
     const lastDate = s.lastLogin ? new Date(s.lastLogin).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '-';
     const safeUserJs = escapeJsStr(s.username);
+    const medalClass = idx < 3 ? `rank-medal rank-${idx + 1}` : 'rank-medal';
 
     return `
       <tr>
-        <td><strong>#${idx + 1}</strong></td>
-        <td>${escapeHtml(s.displayName)}</td>
-        <td>${escapeHtml(s.firstName)} ${escapeHtml(s.lastName)}<br><small style="color:#64748b;">(User: ${escapeHtml(s.username)})</small></td>
-        <td>${escapeHtml(s.classGroup)}</td>
+        <td><span class="${medalClass}">${idx + 1}</span></td>
+        <td><strong>${escapeHtml(s.displayName)}</strong></td>
+        <td>${escapeHtml(s.firstName)} ${escapeHtml(s.lastName)}<br><small style="color:#64748b;">User: ${escapeHtml(s.username)}</small></td>
+        <td><span class="badge badge-class">${escapeHtml(s.classGroup)}</span></td>
         <td>${Number(s.loginCount) || 0} ครั้ง<br><small style="color:#64748b;">ล่าสุด: ${escapeHtml(lastDate)}</small></td>
-        <td>${pct}% (${done}/${totalTopics})</td>
-        <td><strong>${Number(s.totalScore) || 0}</strong></td>
+        <td><strong>${pct}%</strong> <small style="color:#64748b;">(${done}/${totalTopics})</small></td>
+        <td><strong style="color:#2563eb; font-size:1.05rem;">${Number(s.totalScore) || 0}</strong></td>
         <td>
-          <button class="btn btn-primary btn-sm" onclick="viewStudentWork('${safeUserJs}')">ดูงาน/ให้คะแนน</button>
-          <button class="btn btn-outline btn-sm" style="margin-top:4px;" onclick="adminResetPass('${safeUserJs}')">รีเซ็ตรหัส</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="viewStudentWork('${safeUserJs}')">ตรวจงาน</button>
+            <button class="btn btn-outline btn-sm" onclick="adminResetPass('${safeUserJs}')">รีเซ็ตรหัส</button>
+          </div>
         </td>
       </tr>
     `;
@@ -183,17 +209,21 @@ window.viewStudentWork = function(username) {
     if (item && item.completed) {
       const currentScore = Number(item.score) || 0;
       return `
-        <div style="border-bottom:1px solid #cbd5e1; padding:12px 0;">
-          <strong>${escapeHtml(topic.title)}:</strong> คะแนนปัจจุบัน ${currentScore}/10
-          ${item.type === 'written' ? `<p style="background:#f1f5f9; padding:10px; border-radius:6px; margin:6px 0; white-space:pre-wrap;"><strong>คำตอบ:</strong> ${escapeHtml(item.answer)}</p>` : ''}
-          <div style="margin-top:6px;">
-            แก้ไขคะแนน: <input type="number" id="score_input_${idx}" value="${currentScore}" min="0" max="10" style="width:75px; padding:4px; display:inline-block;">
+        <div style="border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:12px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong>${escapeHtml(topic.title)}</strong>
+            <span class="badge badge-done">คะแนน: ${currentScore}/10</span>
+          </div>
+          ${item.type === 'written' ? `<p style="background:#ffffff; border:1px solid #cbd5e1; padding:10px; border-radius:8px; margin:10px 0; white-space:pre-wrap;"><strong>คำตอบนักเรียน:</strong><br>${escapeHtml(item.answer)}</p>` : ''}
+          <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
+            <span style="font-size:0.9rem;">แก้ไขคะแนน:</span>
+            <input type="number" id="score_input_${idx}" value="${currentScore}" min="0" max="10" style="width:80px; padding:6px 10px;">
             <button class="btn btn-primary btn-sm" onclick="updateScore('${safeUserJs}', ${idx})">บันทึกคะแนน</button>
           </div>
         </div>
       `;
     } else {
-      return `<div style="border-bottom:1px solid #cbd5e1; padding:12px 0; color:#64748b;"><strong>${escapeHtml(topic.title)}:</strong> ยังไม่ส่งงาน</div>`;
+      return `<div style="border:1px solid #f1f5f9; border-radius:10px; padding:12px; margin-bottom:8px; color:#94a3b8;"><strong>${escapeHtml(topic.title)}:</strong> ยังไม่ส่งงาน</div>`;
     }
   }).join('');
 
@@ -245,12 +275,12 @@ window.adminResetPass = async function(username) {
   const student = allStudents.find(s => s.username === username);
   if (!student) return;
 
-  const newPass = prompt(`ตั้งรหัสผ่านใหม่ให้ ${student.firstName} (Username: ${username}) [อย่างน้อย 4 ตัวอักษร]:`, "1234");
+  const newPass = prompt(`ตั้งรหัสผ่านใหม่ให้ ${student.firstName} (Username: ${username}):`, "1234");
   if (newPass === null) return;
 
   const trimmedPass = newPass.trim();
-  if (trimmedPass.length < 4) {
-    return alert("รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร");
+  if (!trimmedPass) {
+    return alert("กรุณากรอกรหัสผ่านใหม่");
   }
 
   try {
@@ -259,7 +289,7 @@ window.adminResetPass = async function(username) {
     alert(`รีเซ็ตรหัสผ่านของ ${student.firstName} เป็น "${trimmedPass}" เรียบร้อยแล้ว`);
   } catch (err) {
     console.error("รีเซ็ตรหัสผ่านไม่สำเร็จ:", err);
-    alert(err.message || "เกิดข้อผิดพลาดในการรีเซ็ตรหัสผ่าน");
+    alert("เกิดข้อผิดพลาดในการรีเซ็ตรหัสผ่าน: " + err.message);
   }
 };
 
