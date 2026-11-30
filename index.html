@@ -3,47 +3,78 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>เข้าสู่ระบบ - 30104-0003 เครื่องกลไฟฟ้าและการควบคุม</title>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <title>30104-0003 เครื่องกลไฟฟ้าและการควบคุม</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-  <div class="navbar">
-    <div><strong>ระบบเรียนรู้และทดสอบออนไลน์</strong> | 30104-0003 เครื่องกลไฟฟ้าและการควบคุม</div>
-  </div>
+<body class="auth-bg">
+  <div class="auth-wrapper">
+    <div class="auth-brand">
+      <div class="course-pill">รหัสวิชา 30104-0003</div>
+      <h1>เครื่องกลไฟฟ้าและการควบคุม</h1>
+      <p>Electrical Machines and Controlling | ระบบการเรียนรู้ออนไลน์</p>
+    </div>
 
-  <div class="auth-container">
-    <div class="card">
-      <div class="tabs">
-        <button id="tab-login" class="tab-btn active" onclick="switchTab('login')">เข้าสู่ระบบ</button>
-        <button id="tab-register" class="tab-btn" onclick="switchTab('register')">สมัครสมาชิก</button>
+    <div class="auth-card">
+      <!-- 1. หน้าเลือกเมนูเริ่มต้น (2 ปุ่มหลัก) -->
+      <div id="view-landing">
+        <h3 style="text-align:center; margin-bottom:6px;">ยินดีต้อนรับเข้าสู่ห้องเรียนออนไลน์</h3>
+        <p style="text-align:center; color:#64748b; font-size:0.92rem; margin-bottom:24px;">
+          เข้าเรียนตามบทเรียน ส่งงานท้ายบท และเช็กอันดับคะแนนแบบเรียลไทม์
+        </p>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <button type="button" class="btn btn-primary btn-lg btn-full" onclick="switchView('view-login')">
+            🔐 ลงชื่อเข้าใช้ (Login)
+          </button>
+          <button type="button" class="btn btn-outline btn-lg btn-full" onclick="switchView('view-register-1')">
+            ✨ สมัครสมาชิกใหม่ (เข้าเรียนครั้งแรก)
+          </button>
+        </div>
       </div>
 
-      <!-- ฟอร์มเข้าสู่ระบบ -->
-      <form id="login-form">
+      <!-- 2. ฟอร์มลงชื่อเข้าใช้ -->
+      <form id="view-login" class="hidden">
+        <h3 style="margin-bottom:16px;">ลงชื่อเข้าใช้</h3>
         <div class="form-group">
-          <label>ชื่อผู้ใช้งาน (Username / รหัสนักศึกษา)</label>
-          <input type="text" id="login-username" required placeholder="เช่น 67301040001">
+          <label>ชื่อผู้ใช้งาน (Username)</label>
+          <input type="text" id="login-username" required placeholder="กรอกชื่อผู้ใช้งานของคุณ">
         </div>
         <div class="form-group">
-          <label>รหัสผ่าน</label>
+          <label>รหัสผ่าน (Password)</label>
           <input type="password" id="login-password" required placeholder="กรอกรหัสผ่าน">
         </div>
         <button type="submit" class="btn btn-primary btn-full">เข้าสู่ระบบ</button>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+          <button type="button" class="link-btn" onclick="switchView('view-landing')">← กลับหน้าแรก</button>
+          <button type="button" class="link-btn" onclick="switchView('view-reset')">ลืมรหัสผ่าน?</button>
+        </div>
       </form>
 
-      <!-- ฟอร์มสมัครสมาชิก -->
-      <form id="register-form" class="hidden">
+      <!-- 3. สมัครสมาชิก ขั้นที่ 1: ตั้ง Username & Password -->
+      <form id="view-register-1" class="hidden">
+        <div class="step-indicator">ขั้นตอนที่ 1 จาก 2 : สร้างบัญชีเข้าใช้งาน</div>
         <div class="form-group">
-          <label>ชื่อผู้ใช้งาน (แนะนำใช้รหัสนักศึกษา หรือภาษาอังกฤษ)</label>
-          <input type="text" id="reg-username" required placeholder="เช่น 67301040001">
+          <label>ตั้งชื่อผู้ใช้งาน (Username)</label>
+          <input type="text" id="reg-username" required placeholder="ภาษาอังกฤษหรือตัวเลข เช่น 67301040001">
         </div>
         <div class="form-group">
-          <label>รหัสผ่าน (4 ตัวอักษรขึ้นไป)</label>
-          <input type="password" id="reg-password" required placeholder="ตั้งรหัสผ่าน">
+          <label>ตั้งรหัสผ่าน (ตั้งแบบไหนก็ได้ เช่น 1234 หรือแบบซับซ้อน)</label>
+          <input type="password" id="reg-password" required placeholder="ตั้งรหัสผ่านที่จำง่าย">
         </div>
+        <button type="submit" class="btn btn-primary btn-full">ถัดไป: กรอกข้อมูลผู้เรียน →</button>
+        <div style="text-align:center; margin-top:16px;">
+          <button type="button" class="link-btn" onclick="switchView('view-landing')">← กลับหน้าแรก</button>
+        </div>
+      </form>
+
+      <!-- 4. สมัครสมาชิก ขั้นที่ 2: กรอกชื่อ-สกุล ห้องเรียน และ Display Name -->
+      <form id="view-register-2" class="hidden">
+        <div class="step-indicator">ขั้นตอนที่ 2 จาก 2 : ข้อมูลส่วนตัวผู้เรียน</div>
+        <p style="font-size:0.85rem; color:#64748b; margin-bottom:14px;">
+          * ชื่อจริงและห้องเรียนใช้สำหรับเช็คชื่อให้คะแนน (เพื่อนจะเห็นเฉพาะ <strong>Display Name</strong>)
+        </p>
         <div class="form-group">
-          <label>ชื่อจริง (สำหรับเช็คคะแนนกับครู)</label>
+          <label>ชื่อจริง (ไม่ต้องใส่คำนำหน้า)</label>
           <input type="text" id="reg-firstname" required placeholder="เช่น สมชาย">
         </div>
         <div class="form-group">
@@ -51,12 +82,8 @@
           <input type="text" id="reg-lastname" required placeholder="เช่น ใจดี">
         </div>
         <div class="form-group">
-          <label>ชื่อที่แสดงบนบอร์ดอันดับ (Display Name)</label>
-          <input type="text" id="reg-displayname" required placeholder="เช่น ช่างไฟสายซิ่ง">
-        </div>
-        <div class="form-group">
-          <label>กลุ่มเรียน</label>
-          <select id="reg-class">
+          <label>ชั้นปี / กลุ่มเรียน</label>
+          <select id="reg-class" required>
             <option value="ปวส.1 ปกติ">ปวส.1 ปกติ</option>
             <option value="ปวส.1 สมทบ">ปวส.1 สมทบ</option>
             <option value="ปวส.2 ปกติ">ปวส.2 ปกติ</option>
@@ -64,22 +91,65 @@
           </select>
         </div>
         <div class="form-group">
-          <label style="color:#64748b; font-size:0.85rem;">รหัสลับครูผู้สอน (นักเรียนไม่ต้องกรอกช่องนี้)</label>
-          <input type="password" id="reg-teacher-code" placeholder="เว้นว่างไว้สำหรับนักเรียน">
+          <label>Display Name (ชื่อเล่น/ฉายาแสดงในตารางอันดับ)</label>
+          <input type="text" id="reg-displayname" required placeholder="เช่น ช่างไฟสายซิ่ง">
         </div>
-        <button type="submit" class="btn btn-primary btn-full">ยืนยันสมัครสมาชิก</button>
+        <div class="form-group">
+          <label style="color:#64748b; font-size:0.82rem;">รหัสลับครูผู้สอน (นักเรียนให้เว้นว่างไว้)</label>
+          <input type="password" id="reg-teacher-code" placeholder="สำหรับครูผู้สอนเท่านั้น">
+        </div>
+        <button type="submit" class="btn btn-success btn-full">ยืนยันการสมัครและเข้าเรียน</button>
+        <div style="text-align:center; margin-top:14px;">
+          <button type="button" class="link-btn" onclick="switchView('view-register-1')">← ย้อนกลับไปแก้ไข Username</button>
+        </div>
+      </form>
+
+      <!-- 5. ฟอร์มรีเซ็ตรหัสผ่านด้วยตนเอง -->
+      <form id="view-reset" class="hidden">
+        <h3 style="margin-bottom:6px;">รีเซ็ตรหัสผ่านใหม่</h3>
+        <p style="font-size:0.88rem; color:#64748b; margin-bottom:16px;">
+          ยืนยันข้อมูลให้ตรงกับที่ลงทะเบียนไว้เพื่อตั้งรหัสผ่านใหม่
+        </p>
+        <div class="form-group">
+          <label>ชื่อผู้ใช้งาน (Username)</label>
+          <input type="text" id="rst-username" required>
+        </div>
+        <div class="form-group">
+          <label>ชื่อจริง (ไม่ต้องใส่คำนำหน้า)</label>
+          <input type="text" id="rst-firstname" required>
+        </div>
+        <div class="form-group">
+          <label>นามสกุล</label>
+          <input type="text" id="rst-lastname" required>
+        </div>
+        <div class="form-group">
+          <label>ชั้นปี / กลุ่มเรียน</label>
+          <select id="rst-class" required>
+            <option value="ปวส.1 ปกติ">ปวส.1 ปกติ</option>
+            <option value="ปวส.1 สมทบ">ปวส.1 สมทบ</option>
+            <option value="ปวส.2 ปกติ">ปวส.2 ปกติ</option>
+            <option value="ปวส.2 สมทบ">ปวส.2 สมทบ</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>ตั้งรหัสผ่านใหม่</label>
+          <input type="password" id="rst-newpass" required placeholder="กรอกรหัสผ่านใหม่">
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">บันทึกรหัสผ่านใหม่</button>
+        <div style="text-align:center; margin-top:14px;">
+          <button type="button" class="link-btn" onclick="switchView('view-login')">← กลับไปหน้าเข้าสู่ระบบ</button>
+        </div>
       </form>
     </div>
   </div>
 
   <script>
-    function switchTab(tab) {
-      const isLogin = tab === 'login';
-      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
-      document.getElementById('register-form').classList.toggle('hidden', isLogin);
-      document.getElementById('tab-login').classList.toggle('active', isLogin);
-      document.getElementById('tab-register').classList.toggle('active', !isLogin);
-    }
+    window.switchView = function(viewId) {
+      ['view-landing', 'view-login', 'view-register-1', 'view-register-2', 'view-reset'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(viewId).classList.remove('hidden');
+    };
   </script>
   <script type="module" src="js/auth.js"></script>
 </body>
