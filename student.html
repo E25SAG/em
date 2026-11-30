@@ -3,53 +3,73 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>บทเรียนออนไลน์ - 30104-0003</title>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <title>ห้องเรียนออนไลน์ - 30104-0003</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="navbar">
-    <div><strong>30104-0003</strong> เครื่องกลไฟฟ้าและการควบคุม</div>
-    <div style="display:flex; align-items:center; gap:12px;">
-      <span id="nav-display-name">กำลังโหลด...</span>
-      <button class="btn btn-sm btn-danger" onclick="logout()">ออกจากระบบ</button>
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <div class="nav-title">
+        <span class="nav-badge">30104-0003</span>
+        <span>เครื่องกลไฟฟ้าและการควบคุม</span>
+      </div>
+      <div class="nav-user">
+        <span id="nav-display-name" class="user-chip">กำลังโหลด...</span>
+        <button class="btn btn-sm btn-danger" onclick="logout()">ออกจากระบบ</button>
+      </div>
     </div>
-  </div>
+  </nav>
 
-  <div class="container">
-    <!-- แถบความก้าวหน้า -->
-    <div class="card">
-      <h3>ความก้าวหน้าการเรียนของคุณ</h3>
-      <p id="progress-text" style="margin-top:6px; color:#475569;">กำลังโหลดข้อมูล...</p>
+  <main class="container">
+    <!-- แบนเนอร์ความก้าวหน้าการเรียน -->
+    <section class="hero-banner">
+      <div class="hero-top">
+        <div>
+          <h2 style="color:#ffffff; margin-bottom:4px;">ความก้าวหน้าการเรียนของคุณ</h2>
+          <p id="progress-text" style="color:#dbeafe; font-size:0.95rem;">กำลังโหลดข้อมูลบทเรียน...</p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-pill">
+            <span class="val" id="stat-score">0</span>
+            <span class="lbl">คะแนนรวม</span>
+          </div>
+          <div class="stat-pill">
+            <span class="val" id="stat-rank">-</span>
+            <span class="lbl">อันดับในห้อง</span>
+          </div>
+        </div>
+      </div>
       <div class="progress-wrap">
         <div id="progress-bar" class="progress-bar">0%</div>
       </div>
-    </div>
+    </section>
 
     <div class="grid-2">
       <!-- รายการบทเรียนและหน่วยย่อย -->
-      <div>
+      <section>
         <div id="lessons-list">
-          <div class="card"><p>⏳ กำลังโหลดบทเรียนจาก Google Sheet...</p></div>
+          <div class="card" style="text-align:center; padding:40px;">
+            <p style="color:#64748b;">⏳ กำลังดึงข้อมูลบทเรียนและแบบทดสอบจาก Google Sheet...</p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <!-- กระดานอันดับคะแนน -->
-      <div>
+      <!-- กระดานอันดับคะแนนเรียลไทม์ -->
+      <aside>
         <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
             <h3>🏆 อันดับคะแนน</h3>
-            <select id="rank-filter" style="width:auto; padding:6px;" onchange="renderLeaderboard()">
-              <option value="my-group">เฉพาะห้องฉัน</option>
-              <option value="all">รวมทุกห้อง</option>
+            <select id="rank-filter" style="width:auto; padding:6px 10px; font-size:0.9rem;" onchange="renderLeaderboard()">
+              <option value="my-group">เฉพาะกลุ่มเรียนของฉัน</option>
+              <option value="all">รวมทั้งหมดทุกห้อง</option>
             </select>
           </div>
           <div class="table-wrap">
-            <table style="min-width:100%;">
+            <table>
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>ชื่อแสดง</th>
+                  <th>อันดับ</th>
+                  <th>Display Name</th>
                   <th>ความคืบหน้า</th>
                   <th>คะแนน</th>
                 </tr>
@@ -58,23 +78,23 @@
             </table>
           </div>
         </div>
-      </div>
+      </aside>
     </div>
-  </div>
+  </main>
 
-  <!-- หน้าต่างเรียนเนื้อหาและทำแบบทดสอบ -->
+  <!-- Modal เรียนเนื้อหาและทำแบบทดสอบ -->
   <div id="lesson-modal" class="modal hidden">
     <div class="modal-content">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h3 id="modal-title">ชื่อหน่วยเรียน</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:14px; border-bottom:1px solid #e2e8f0; margin-bottom:18px;">
+        <h3 id="modal-title" style="color:#1e3a8a;">ชื่อหน่วยเรียน</h3>
         <button class="btn btn-outline btn-sm" onclick="closeLessonModal()">✕ ปิด</button>
       </div>
 
-      <div id="modal-content-area" style="margin-bottom:20px;"></div>
+      <div id="modal-content-area" style="background:#f8fafc; padding:18px; border-radius:12px; border-left:4px solid #2563eb; margin-bottom:20px;"></div>
 
-      <form id="quiz-form">
+      <form id="quiz-form" class="hidden">
         <div id="quiz-questions"></div>
-        <div style="display:flex; gap:10px; margin-top:20px;">
+        <div style="display:flex; gap:10px; margin-top:22px;">
           <button type="submit" id="submit-quiz-btn" class="btn btn-primary">ส่งคำตอบและตรวจคะแนน</button>
           <button type="button" class="btn btn-outline" onclick="closeLessonModal()">ปิดหน้าต่าง</button>
         </div>
@@ -83,15 +103,10 @@
   </div>
 
   <script>
-    function logout() {
+    window.logout = function() {
       localStorage.removeItem("currentUser");
       window.location.href = "index.html";
-    }
-    function closeLessonModal() {
-      document.getElementById('lesson-modal').classList.add('hidden');
-      // หยุดวิดีโอ YouTube เมื่อปิดหน้าต่าง
-      document.getElementById('modal-content-area').innerHTML = '';
-    }
+    };
   </script>
   <script type="module" src="js/student.js"></script>
 </body>
