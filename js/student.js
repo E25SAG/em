@@ -83,28 +83,39 @@ window.closeLessonModal = function() {
     clearInterval(studyTimerInterval);
     studyTimerInterval = null;
   }
-  document.getElementById('lesson-modal').classList.add('hidden');
-  document.getElementById('modal-content-area').innerHTML = '';
+  const modal = document.getElementById('lesson-modal');
+  const contentArea = document.getElementById('modal-content-area');
+  if (modal) modal.classList.add('hidden');
+  if (contentArea) contentArea.innerHTML = '';
 };
 
 async function loadSheetData() {
+  let data;
   try {
     const res = await fetch(SHEET_API_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (Array.isArray(data) && data.length > 0) {
-      chaptersData = data;
-      if (currentUserData) {
-        updateProgressUI();
-        renderLessons();
-        renderLeaderboard();
-      }
-    } else {
-      document.getElementById('lessons-list').innerHTML = `<div class="card"><p>ยังไม่มีข้อมูลบทเรียนใน Google Sheet (กรุณารันฟังก์ชัน setupSheets ใน Apps Script ก่อน)</p></div>`;
-    }
+    data = await res.json();
   } catch (err) {
     console.error("โหลดข้อมูลจาก Google Sheet ไม่สำเร็จ:", err);
-    document.getElementById('lessons-list').innerHTML = `<div class="card"><p style="color:#dc2626;">⚠️ โหลดบทเรียนไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Deploy ของ Apps Script (ต้องตั้งเป็น Anyone)</p></div>`;
+    const listEl = document.getElementById('lessons-list');
+    if (listEl) {
+      listEl.innerHTML = `<div class="card"><p style="color:#dc2626;">⚠️ โหลดบทเรียนไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Deploy ของ Apps Script (ต้องตั้งเป็น Anyone)</p></div>`;
+    }
+    return;
+  }
+
+  if (Array.isArray(data) && data.length > 0) {
+    chaptersData = data;
+    if (currentUserData) {
+      updateProgressUI();
+      renderLessons();
+      renderLeaderboard();
+    }
+  } else {
+    const listEl = document.getElementById('lessons-list');
+    if (listEl) {
+      listEl.innerHTML = `<div class="card"><p>ยังไม่มีข้อมูลบทเรียนใน Google Sheet (กรุณารันฟังก์ชัน setupSheets ใน Apps Script ก่อน)</p></div>`;
+    }
   }
 }
 
@@ -120,7 +131,10 @@ if (currentUsername) {
       window.location.href = "teacher.html";
       return;
     }
-    document.getElementById('nav-display-name').textContent = `${currentUserData.displayName} • ${currentUserData.classGroup}`;
+    const navNameEl = document.getElementById('nav-display-name');
+    if (navNameEl) {
+      navNameEl.textContent = `${currentUserData.displayName} • ${currentUserData.classGroup}`;
+    }
     if (chaptersData.length > 0) {
       updateProgressUI();
       renderLessons();
@@ -143,16 +157,26 @@ function updateProgressUI() {
   const completedCount = allTopics.filter(t => progress[t.id]?.completed).length;
   const percent = allTopics.length > 0 ? Math.round((completedCount / allTopics.length) * 100) : 0;
 
-  document.getElementById('progress-text').textContent = `เรียนและส่งงานแล้ว ${completedCount} จาก ${allTopics.length} หน่วยการเรียนรู้`;
-  document.getElementById('stat-score').textContent = Number(currentUserData.totalScore) || 0;
+  const progressTextEl = document.getElementById('progress-text');
+  if (progressTextEl) {
+    progressTextEl.textContent = `เรียนและส่งงานแล้ว ${completedCount} จาก ${allTopics.length} หน่วยการเรียนรู้ (คะแนนรวม: ${Number(currentUserData.totalScore) || 0} คะแนน)`;
+  }
+
+  const statScoreEl = document.getElementById('stat-score');
+  if (statScoreEl) {
+    statScoreEl.textContent = Number(currentUserData.totalScore) || 0;
+  }
 
   const bar = document.getElementById('progress-bar');
-  bar.style.width = `${percent}%`;
-  bar.textContent = `${percent}%`;
+  if (bar) {
+    bar.style.width = `${percent}%`;
+    bar.textContent = `${percent}%`;
+  }
 }
 
 function renderLessons() {
   const container = document.getElementById('lessons-list');
+  if (!container) return;
   const progress = currentUserData.progress || {};
 
   container.innerHTML = chaptersData.map((ch, chIdx) => {
@@ -230,6 +254,9 @@ window.openTopic = function(chIdx, topicIdx) {
   if (submitBtn) {
     submitBtn.classList.remove('hidden');
     submitBtn.disabled = false;
+    submitBtn.textContent = (activeTopic.type === "mcq" || activeTopic.type === "written")
+      ? "ส่งคำตอบและตรวจคะแนน"
+      : "บันทึกว่าเรียนจบหน่วยนี้";
   }
 
   const prevProgress = currentUserData.progress?.[activeTopic.id];
@@ -270,7 +297,6 @@ window.openTopic = function(chIdx, topicIdx) {
     ${gateHtml}
   `;
 
-  // เตรียมข้อสอบ / ใบงาน
   const qContainer = document.getElementById('quiz-questions');
   const questions = Array.isArray(activeTopic.questions) ? activeTopic.questions : [];
 
@@ -310,7 +336,6 @@ window.openTopic = function(chIdx, topicIdx) {
     qContainer.innerHTML = `<p style="color:#64748b;">หน่วยนี้ไม่มีแบบทดสอบ กดปุ่มด้านล่างเพื่อบันทึกว่าเรียนจบหน่วยนี้แล้ว</p>`;
   }
 
-  // จัดการการล็อก / ปลดล็อกแบบทดสอบ
   if (isAlreadyStudied) {
     quizForm.classList.remove('hidden');
   } else {
@@ -451,13 +476,18 @@ window.renderLeaderboard = function() {
   if (!currentUserData) return;
   const allTopics = getAllTopics();
   const totalTopicsCount = allTopics.length;
-  const filter = document.getElementById('rank-filter').value;
+  const filterEl = document.getElementById('rank-filter');
+  const filter = filterEl ? filterEl.value : "my-group";
 
   const myGroupList = allStudents
     .filter(s => s.classGroup === currentUserData.classGroup)
     .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
   const myRank = myGroupList.findIndex(s => s.username === currentUsername) + 1;
-  document.getElementById('stat-rank').textContent = myRank > 0 ? `#${myRank}` : "-";
+
+  const statRankEl = document.getElementById('stat-rank');
+  if (statRankEl) {
+    statRankEl.textContent = myRank > 0 ? `#${myRank}` : "-";
+  }
 
   let filtered = [...allStudents];
   if (filter === "my-group") {
@@ -465,7 +495,10 @@ window.renderLeaderboard = function() {
   }
   filtered.sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
 
-  document.getElementById('rank-body').innerHTML = filtered.map((s, idx) => {
+  const rankBodyEl = document.getElementById('rank-body');
+  if (!rankBodyEl) return;
+
+  rankBodyEl.innerHTML = filtered.map((s, idx) => {
     const progress = s.progress || {};
     const done = allTopics.filter(t => progress[t.id]?.completed).length;
     const pct = totalTopicsCount > 0 ? Math.round((done / totalTopicsCount) * 100) : 0;
