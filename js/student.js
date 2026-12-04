@@ -1,10 +1,10 @@
 import { db, SHEET_API_URL } from './firebase-config.js';
-import { doc, onSnapshot, updateDoc, collection, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { doc, onSnapshot, updateDoc, collection, query, where, increment } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const currentUsername = localStorage.getItem("currentUser");
 if (!currentUsername) window.location.href = "index.html";
 
-// ⏱️ ตั้งเวลาขั้นต่ำที่บังคับให้นักเรียนอ่านเนื้อหาก่อนทำแบบทดสอบ (หน่วย: วินาที)
+// ⏱️ ตั้งเวลาขั้นต่ำที่บังคับให้นักเรียนอ่านเนื้อหาก่อนทำแบบทดสอบ (วินาที)
 const MIN_STUDY_SECONDS = 20;
 
 let chaptersData = [];
@@ -15,6 +15,53 @@ let currentRenderedQuestions = [];
 let studyTimerInterval = null;
 const studiedInSession = new Set();
 
+// ระบบนับระยะเวลาอยู่ในระบบ (บันทึกทุก 30 วินาที และเมื่อปิด/สลับแท็บ)
+let unsavedSeconds = 0;
+let isFlushingTime = false;
+
+setInterval(() => {
+  if (document.visibilityState === "visible" && currentUserData) {
+    unsavedSeconds += 1;
+    if (unsavedSeconds >= 30) {
+      flushStudyTime();
+    }
+  }
+}, 1000);
+
+async function flushStudyTime(minSec = 5) {
+  if (isFlushingTime || unsavedSeconds < minSec || !currentUsername || !currentUserData) return;
+  const secondsToSave = unsavedSeconds;
+  unsavedSeconds = 0;
+  isFlushingTime = true;
+  try {
+    await updateDoc(doc(db, "users", currentUsername), {
+      totalTimeSeconds: increment(secondsToSave),
+      lastActiveAt: new Date().toISOString()
+    });
+  } catch (err) {
+    unsavedSeconds += secondsToSave;
+    console.error("บันทึกเวลาอยู่ในระบบไม่สำเร็จ:", err);
+  } finally {
+    isFlushingTime = false;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    flushStudyTime(5);
+  }
+});
+
+window.addEventListener("pagehide", () => {
+  flushStudyTime(5);
+});
+
+window.logoutStudent = async function() {
+  await flushStudyTime(1);
+  localStorage.removeItem("currentUser");
+  window.location.href = "index.html";
+};
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -22,6 +69,15 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function formatContentHtml(rawContent) {
+  const text = String(rawContent ?? "");
+  if (!text.trim()) return "<p style='color:#64748b;'>ไม่มีเนื้อหาข้อความในหน่วยนี้</p>";
+  if (!/<[a-z][\s\S]*>/i.test(text)) {
+    return escapeHtml(text).replace(/\r?\n/g, "<br>");
+  }
+  return text.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
 }
 
 function sanitizeUrl(url) {
@@ -114,7 +170,7 @@ async function loadSheetData() {
   } else {
     const listEl = document.getElementById('lessons-list');
     if (listEl) {
-      listEl.innerHTML = `<div class="card"><p>ยังไม่มีข้อมูลบทเรียนใน Google Sheet (กรุณารันฟังก์ชัน setupSheets ใน Apps Script ก่อน)</p></div>`;
+      listEl.innerHTML = `<div class="card"><p>ยังไม่มีข้อมูลบทเรียนใน Google Sheet (กรุณานำเข้าข้อมูลลงใน Google Sheet ก่อน)</p></div>`;
     }
   }
 }
@@ -159,7 +215,9 @@ function updateProgressUI() {
 
   const progressTextEl = document.getElementById('progress-text');
   if (progressTextEl) {
-    progressTextEl.textContent = `เรียนและส่งงานแล้ว ${completedCount} จาก ${allTopics.length} หน่วยการเรียนรู้ (คะแนนรวม: ${Number(currentUserData.totalScore) || 0} คะแนน)`;
+    progressTextEl.textContent = allTopics.length > 0
+      ? `เรียนและส่งงานแล้ว ${completedCount} จาก ${allTopics.length} หน่วยการเรียนรู้`
+      : `ยังไม่มีหน่วยการเรียนรู้ใน Google Sheet (ครูผู้สอนกำลังอัปเดตเนื้อหา)`;
   }
 
   const statScoreEl = document.getElementById('stat-score');
@@ -181,25 +239,30 @@ function renderLessons() {
 
   container.innerHTML = chaptersData.map((ch, chIdx) => {
     const topics = Array.isArray(ch.topics) ? ch.topics : [];
-    const topicsHtml = topics.map((topic, topicIdx) => {
-      const status = progress[topic.id];
-      let badge = `<span class="badge badge-pending">● ยังไม่เข้าเรียน</span>`;
-      if (status?.completed) {
-        badge = `<span class="badge badge-done">✓ ส่งแล้ว (${Number(status.score) || 0}/10 คะแนน)</span>`;
-      } else if (status?.studied || studiedInSession.has(topic.id)) {
-        badge = `<span class="badge badge-class">📖 อ่านเนื้อหาแล้ว (รอทำแบบทดสอบ)</span>`;
-      }
 
-      return `
-        <div class="topic-row">
-          <div>
-            <div style="font-weight:600; color:#0f172a; margin-bottom:4px;">${escapeHtml(topic.title)}</div>
-            <div>${badge}</div>
-          </div>
-          <button class="btn btn-primary btn-sm" onclick="openTopic(${chIdx}, ${topicIdx})">📖 เข้าเรียน</button>
-        </div>
-      `;
-    }).join('');
+    const topicsHtml = topics.length > 0
+      ? topics.map((topic, topicIdx) => {
+          const status = progress[topic.id];
+          let badge = `<span class="badge badge-pending">● ยังไม่เข้าเรียน</span>`;
+          if (status?.completed) {
+            badge = `<span class="badge badge-done">✓ ส่งแล้ว (${Number(status.score) || 0}/10 คะแนน)</span>`;
+          } else if (status?.studied || studiedInSession.has(topic.id)) {
+            badge = `<span class="badge badge-class">📖 อ่านเนื้อหาแล้ว (รอทำแบบทดสอบ)</span>`;
+          }
+
+          return `
+            <div class="topic-row">
+              <div>
+                <div style="font-weight:600; color:#0f172a; margin-bottom:4px;">${escapeHtml(topic.title)}</div>
+                <div>${badge}</div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="openTopic(${chIdx}, ${topicIdx})">📖 เข้าเรียน</button>
+            </div>
+          `;
+        }).join('')
+      : `<div style="padding:12px; background:#f8fafc; border-radius:10px; color:#64748b; font-size:0.9rem;">
+          ⏳ ยังไม่มีข้อมูลหน่วยย่อยในบทนี้ (กรุณาเพิ่มเนื้อหาหน่วยย่อยในส่วนที่ 1 ของ Google Sheet)
+        </div>`;
 
     return `
       <div class="card">
@@ -273,9 +336,13 @@ window.openTopic = function(chIdx, topicIdx) {
     unlockBtnLabel = "✅ ศึกษาเนื้อหาจบแล้ว — บันทึกผลการเรียน";
   }
 
+  const prevScoreNote = prevProgress?.completed
+    ? ` (คะแนนครั้งล่าสุดของคุณ: ${Number(prevProgress.score) || 0}/10 คะแนน)`
+    : "";
+
   const gateHtml = isAlreadyStudied
     ? `<div style="margin-top:18px; padding-top:14px; border-top:1px dashed #cbd5e1; color:#059669; font-weight:600; font-size:0.92rem;">
-        ✅ คุณศึกษาเนื้อหาหน่วยนี้เรียบร้อยแล้ว สามารถทำแบบทดสอบด้านล่างได้ทันที
+        ✅ คุณศึกษาเนื้อหาหน่วยนี้เรียบร้อยแล้ว สามารถทำแบบทดสอบด้านล่างได้ทันที${prevScoreNote}
       </div>`
     : `<div id="study-gate-box" style="margin-top:20px; padding:18px; background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:12px; text-align:center;">
         <div style="font-weight:700; color:#1e3a8a; margin-bottom:6px;">
@@ -292,7 +359,7 @@ window.openTopic = function(chIdx, topicIdx) {
   document.getElementById('modal-title').textContent = activeTopic.title || "";
   const mediaHtml = formatMediaHtml(activeTopic.imageUrl, activeTopic.videoUrl);
   document.getElementById('modal-content-area').innerHTML = `
-    <div style="font-size:1.02rem; line-height:1.75; color:#1e293b;">${activeTopic.content || ""}</div>
+    <div style="font-size:1.02rem; line-height:1.75; color:#1e293b;">${formatContentHtml(activeTopic.content)}</div>
     ${mediaHtml}
     ${gateHtml}
   `;
