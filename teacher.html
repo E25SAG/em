@@ -3,32 +3,71 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบจัดการสำหรับครูผู้สอน - 30104-0003</title>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <title>ระบบครูผู้สอน - 30104-0003</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="navbar">
-    <div><strong>ระบบครูผู้สอน</strong> | 30104-0003 เครื่องกลไฟฟ้าและการควบคุม</div>
-    <button class="btn btn-sm btn-danger" onclick="logout()">ออกจากระบบ</button>
-  </div>
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <div class="nav-title">
+        <span class="nav-badge">ระบบครูผู้สอน</span>
+        <span>30104-0003 เครื่องกลไฟฟ้าและการควบคุม</span>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="logout()">ออกจากระบบ</button>
+    </div>
+  </nav>
 
-  <div class="container">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <h3>ติดตามความก้าวหน้าและอันดับคะแนน (เรียลไทม์)</h3>
+  <main class="container">
+    <!-- การ์ดสรุปภาพรวม -->
+    <section class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#eff6ff; color:#2563eb;">👨‍🎓</div>
+        <div class="kpi-info">
+          <div class="num" id="kpi-total-students">0</div>
+          <div class="desc">นักเรียนในกลุ่มที่เลือก (คน)</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#f0fdf4; color:#16a34a;">🟢</div>
+        <div class="kpi-info">
+          <div class="num" id="kpi-online-students">0</div>
+          <div class="desc">กำลังออนไลน์ขณะนี้ (คน)</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#ecfdf5; color:#10b981;">✅</div>
+        <div class="kpi-info">
+          <div class="num" id="kpi-completed-all">0</div>
+          <div class="desc">ส่งงานครบ 100% (คน)</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#fffbeb; color:#f59e0b;">🏆</div>
+        <div class="kpi-info">
+          <div class="num" id="kpi-avg-score">0</div>
+          <div class="desc">คะแนนเฉลี่ยรวม</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ตารางติดตามผลและสถิติการเข้าเรียน -->
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div>
+          <h3>ติดตามการเข้าสู่ระบบ เวลาเรียน และความก้าวหน้า (เรียลไทม์)</h3>
+          <p style="font-size:0.88rem; color:#64748b;">แสดงประวัติการเข้าใช้งานครั้งแรก ครั้งล่าสุด จำนวนครั้ง ระยะเวลาอยู่ในระบบ และความคืบหน้ารายบุคคล</p>
+        </div>
+
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <div>
-            <label style="display:inline; margin-right:6px;">เลือกกลุ่มเรียน:</label>
-            <select id="class-filter" style="width:auto;" onchange="renderTeacherTable()">
-              <option value="all">รวมทั้งหมดทุกห้อง</option>
-              <option value="ปวส.1 ปกติ">ปวส.1 ปกติ</option>
-              <option value="ปวส.1 สมทบ">ปวส.1 สมทบ</option>
-              <option value="ปวส.2 ปกติ">ปวส.2 ปกติ</option>
-              <option value="ปวส.2 สมทบ">ปวส.2 สมทบ</option>
-            </select>
-          </div>
-          <button class="btn btn-sm" style="background:#16a34a; color:#fff;" onclick="exportScoresCSV()">📥 Export คะแนน (Excel)</button>
+          <input type="text" id="search-student" placeholder="🔍 ค้นหาชื่อ / Display Name..." style="width:220px; padding:8px 12px;" oninput="renderTeacherTable()">
+          <select id="class-filter" style="width:auto; padding:8px 12px;" onchange="renderTeacherTable()">
+            <option value="all">รวมทั้งหมดทุกห้อง</option>
+            <option value="ปวส.1 ปกติ">ปวส.1 ปกติ</option>
+            <option value="ปวส.1 สมทบ">ปวส.1 สมทบ</option>
+            <option value="ปวส.2 ปกติ">ปวส.2 ปกติ</option>
+            <option value="ปวส.2 สมทบ">ปวส.2 สมทบ</option>
+          </select>
+          <button class="btn btn-success btn-sm" onclick="exportScoresCSV()">📥 Export รายงาน (Excel)</button>
         </div>
       </div>
 
@@ -39,9 +78,12 @@
               <th>Rank</th>
               <th>Display Name</th>
               <th>ชื่อ-นามสกุลจริง</th>
-              <th>ห้อง</th>
-              <th>เข้าใช้งาน</th>
-              <th>ความก้าวหน้า</th>
+              <th>ห้องเรียน</th>
+              <th>เข้าสู่ระบบครั้งแรก</th>
+              <th>เข้าล่าสุด</th>
+              <th>เข้ากี่ครั้ง</th>
+              <th>รวมเวลาอยู่ในระบบ</th>
+              <th>ความก้าวหน้าทางการเรียน</th>
               <th>คะแนนรวม</th>
               <th>จัดการ</th>
             </tr>
@@ -49,22 +91,27 @@
           <tbody id="teacher-table-body"></tbody>
         </table>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
+  <!-- Modal ตรวจงานและดูรายละเอียดรายหน่วย -->
   <div id="grade-modal" class="modal hidden">
     <div class="modal-content">
-      <h3 id="grade-student-name" style="margin-bottom:12px;"></h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:14px;">
+        <h3 id="grade-student-name"></h3>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('grade-modal').classList.add('hidden')">✕ ปิด</button>
+      </div>
+      <div id="grade-student-summary" style="background:#f8fafc; padding:12px 14px; border-radius:10px; margin-bottom:14px; font-size:0.9rem; color:#334155;"></div>
       <div id="grade-details"></div>
-      <button class="btn btn-outline" style="margin-top:15px;" onclick="document.getElementById('grade-modal').classList.add('hidden')">ปิดหน้าต่าง</button>
+      <button class="btn btn-outline btn-full" style="margin-top:16px;" onclick="document.getElementById('grade-modal').classList.add('hidden')">ปิดหน้าต่าง</button>
     </div>
   </div>
 
   <script>
-    function logout() {
+    window.logout = function() {
       localStorage.removeItem("currentUser");
       window.location.href = "index.html";
-    }
+    };
   </script>
   <script type="module" src="js/teacher.js"></script>
 </body>
