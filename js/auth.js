@@ -43,10 +43,18 @@ if (loginForm) {
         return alert("รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง");
       }
 
-      await updateDoc(userRef, {
+      const nowIso = new Date().toISOString();
+      const updatePayload = {
         loginCount: increment(1),
-        lastLogin: new Date().toISOString()
-      });
+        lastLogin: nowIso,
+        lastActiveAt: nowIso
+      };
+      // เติมข้อมูลเข้าสู่ระบบครั้งแรกให้บัญชีเก่าที่ยังไม่มีฟิลด์นี้
+      if (!userData.firstLogin) {
+        updatePayload.firstLogin = userData.createdAt || nowIso;
+      }
+
+      await updateDoc(userRef, updatePayload);
 
       localStorage.setItem("currentUser", username);
       window.location.href = userData.role === "teacher" ? "teacher.html" : "student.html";
@@ -59,7 +67,7 @@ if (loginForm) {
   });
 }
 
-// 2. สมัครสมาชิก ขั้นที่ 1 (ตั้ง Username & Password ไม่จำกัดรูปแบบ)
+// 2. สมัครสมาชิก ขั้นที่ 1
 const regStep1Form = document.getElementById('view-register-1');
 if (regStep1Form) {
   regStep1Form.addEventListener('submit', async (e) => {
@@ -93,7 +101,7 @@ if (regStep1Form) {
   });
 }
 
-// 3. สมัครสมาชิก ขั้นที่ 2 (บันทึกชื่อจริง นามสกุล ห้องเรียน และ Display Name)
+// 3. สมัครสมาชิก ขั้นที่ 2
 const regStep2Form = document.getElementById('view-register-2');
 if (regStep2Form) {
   regStep2Form.addEventListener('submit', async (e) => {
@@ -124,6 +132,7 @@ if (regStep2Form) {
 
     btn.disabled = true;
     try {
+      const nowIso = new Date().toISOString();
       await setDoc(doc(db, "users", pendingRegistration.username), {
         username: pendingRegistration.username,
         passwordHash: pendingRegistration.passwordHash,
@@ -135,8 +144,11 @@ if (regStep2Form) {
         progress: {},
         totalScore: 0,
         loginCount: 1,
-        lastLogin: new Date().toISOString(),
-        createdAt: new Date().toISOString()
+        firstLogin: nowIso,
+        lastLogin: nowIso,
+        lastActiveAt: nowIso,
+        totalTimeSeconds: 0,
+        createdAt: nowIso
       });
 
       localStorage.setItem("currentUser", pendingRegistration.username);
